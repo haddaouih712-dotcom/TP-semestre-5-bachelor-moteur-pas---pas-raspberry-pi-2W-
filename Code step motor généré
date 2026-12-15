@@ -1,0 +1,88 @@
+import RPi.GPIO as GPIO
+import time
+
+# Configuration des broches GPIO connectées au driver
+# Exemple pour ULN2003 connecté aux pins 18, 22, 24, 26
+IN1 = 18
+IN2 = 22
+IN3 = 24
+IN4 = 26
+
+# Séquence de pas (Full Step ou Half Step)
+# Full Step standard : 1-2-3-4
+sequence = [
+    [1, 0, 0, 0],  # Pas 1
+    [0, 1, 0, 0],  # Pas 2
+    [0, 0, 1, 0],  # Pas 3
+    [0, 0, 0, 1]   # Pas 4
+]
+
+# Ou Half Step (plus fluide, plus de résolution)
+# sequence_half = [
+#     [1, 0, 0, 0],
+#     [1, 1, 0, 0],
+#     [0, 1, 0, 0],
+#     [0, 1, 1, 0],
+#     [0, 0, 1, 0],
+#     [0, 0, 1, 1],
+#     [0, 0, 0, 1],
+#     [1, 0, 0, 1]
+# ]
+
+def setup_gpio():
+    GPIO.setmode(GPIO.BCM)
+    GPIO.setup(IN1, GPIO.OUT)
+    GPIO.setup(IN2, GPIO.OUT)
+    GPIO.setup(IN3, GPIO.OUT)
+    GPIO.setup(IN4, GPIO.OUT)
+    # Éteindre le moteur au départ
+    GPIO.output(IN1, 0)
+    GPIO.output(IN2, 0)
+    GPIO.output(IN3, 0)
+    GPIO.output(IN4, 0)
+
+def step_motor(steps, delay, direction=1):
+    """
+    Fait tourner le moteur de 'steps' pas.
+    direction=1 : horaire, direction=-1 : anti-horaire
+    """
+    for i in range(steps):
+        # Choisir l'index dans la séquence selon la direction
+        index = i % len(sequence)
+        if direction == -1:
+            index = (len(sequence) - 1) - (i % len(sequence))
+        
+        # Appliquer les signaux aux GPIO
+        GPIO.output(IN1, sequence[index][0])
+        GPIO.output(IN2, sequence[index][1])
+        GPIO.output(IN3, sequence[index][2])
+        GPIO.output(IN4, sequence[index][3])
+        
+        # Attendre pour définir la vitesse
+        time.sleep(delay)
+
+def cleanup():
+    GPIO.output(IN1, 0)
+    GPIO.output(IN2, 0)
+    GPIO.output(IN3, 0)
+    GPIO.output(IN4, 0)
+    GPIO.cleanup()
+
+if __name__ == "__main__":
+    try:
+        setup_gpio()
+        print("Démarrage...")
+        
+        # Exemple : 1000 pas vers l'avant (vitesse 0.01s entre chaque pas)
+        print("Rotation avant...")
+        step_motor(1000, 0.01, direction=1)
+        time.sleep(1)
+        
+        # Exemple : 1000 pas vers l'arrière
+        print("Rotation arrière...")
+        step_motor(1000, 0.01, direction=-1)
+        
+    except KeyboardInterrupt:
+        print("Arrêt manuel.")
+    finally:
+        cleanup()
